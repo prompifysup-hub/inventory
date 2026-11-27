@@ -11,6 +11,7 @@ import { suppliers } from "./suppliers";
 import { purchaseOrders } from "./purchase-orders";
 import { stockMovements } from "./stock-movements";
 import { Dashboard } from "./dashboard/Dashboard";
+import { APP } from "./config/app";
 
 /** The order of the <Resource> elements is the order of the sidebar menu. */
 function App() {
@@ -20,7 +21,7 @@ function App() {
       authProvider={authProvider}
       i18nProvider={i18nProvider}
       dashboard={Dashboard}
-      title="Warehouse"
+      title={APP.name}
     >
       <Resource {...products} />
       <Resource {...stockMovements} />

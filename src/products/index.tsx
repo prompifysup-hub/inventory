@@ -2,7 +2,7 @@ import type { ResourceProps } from "ra-core";
 import { ProductList } from "./ProductList";
 import { ProductEdit } from "./ProductEdit";
 import { ProductCreate } from "./ProductCreate";
-import { Images } from "lucide-react";
+import { Package } from "lucide-react";
 
 export const products: ResourceProps = {
   name: "products",
@@ -10,5 +10,5 @@ export const products: ResourceProps = {
   edit: ProductEdit,
   create: ProductCreate,
   recordRepresentation: "reference",
-  icon: Images,
+  icon: Package,
 };

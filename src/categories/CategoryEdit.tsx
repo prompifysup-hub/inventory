@@ -1,50 +1,48 @@
-import {
-  Edit,
-  ReferenceManyField,
-  SimpleForm,
-  TextInput,
-} from "prompify-admin-kit/admin";
+import { Edit, ReferenceManyField, SimpleForm, TextInput } from "prompify-admin-kit/admin";
 import { required, Translate } from "ra-core";
 import { Link } from "react-router";
+import type { Product } from "@/types";
 
+/** Rename a category and see its items (click one to open it). */
 export const CategoryEdit = () => (
   <Edit>
-    <div className="flex flex-col lg:flex-row items-start justify-between">
-      <SimpleForm>
-        <TextInput source="name" label="Name" validate={required()} />
+    <div className="flex flex-col lg:flex-row items-start gap-8">
+      <SimpleForm className="w-full max-w-md">
+        <TextInput source="name" label="resources.categories.fields.name" validate={required()} />
       </SimpleForm>
 
       <ReferenceManyField
         reference="products"
         target="category_id"
         perPage={100}
-        render={({ data }) =>
-          data && (
-            <div>
-              <h3 className="font-semibold text-sm mb-2">
-                <Translate
-                  i18nKey="resources.products.name"
-                  options={{ smart_count: 10 }}
-                />
-              </h3>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-lg">
-                {data.map((product) => (
-                  <Link
-                    className="border"
-                    key={product.id}
-                    to={`/products/${product.id}`}
-                  >
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      className="w-full h-32 object-cover"
-                    />
+        sort={{ field: "reference", order: "ASC" }}
+        render={({ data }) => (
+          <div className="w-full max-w-lg p-4">
+            <h3 className="font-semibold text-sm mb-2">
+              <Translate i18nKey="resources.products.name" options={{ smart_count: 2 }} />
+            </h3>
+            {!data?.length && (
+              <p className="text-sm text-muted-foreground">
+                <Translate i18nKey="resources.categories.empty">No items in this category yet.</Translate>
+              </p>
+            )}
+            <ul className="divide-y rounded-md border">
+              {(data as Product[] | undefined)?.map((product) => (
+                <li key={product.id}>
+                  <Link to={`/products/${product.id}`} className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-muted">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{product.reference}</span>
+                      <span className="block text-xs text-muted-foreground">{product.sku}</span>
+                    </span>
+                    <span className={product.low_stock ? "text-sm font-semibold text-destructive" : "text-sm"}>
+                      {product.stock} {product.unit ?? ""}
+                    </span>
                   </Link>
-                ))}
-              </div>
-            </div>
-          )
-        }
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       />
     </div>
   </Edit>

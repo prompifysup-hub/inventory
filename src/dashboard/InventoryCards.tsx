@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 import type { Product, StockMovement } from "@/types";
 import CardWithIcon from "./CardWithIcon";
 import { QuantityChange } from "../stock-movements/StockMovementType";
+import { DASHBOARD, formatMoney } from "@/config/app";
 
-const money = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
-/** Total value of the stock (at cost, or at price when no cost is set) and number of items to reorder. */
+/** Total value of the stock (stock × unit cost) and number of items to reorder. */
 export const StockValueCards = () => {
   const translate = useTranslate();
   const { data: products } = useGetList<Product>("products", { pagination: { page: 1, perPage: 1000 }, sort: { field: "id", order: "ASC" } });
@@ -24,7 +24,7 @@ export const StockValueCards = () => {
   }, [products]);
   return (
     <div className="flex flex-col md:flex-row gap-4">
-      <CardWithIcon to="/products" icon={Coins} title={translate("pos.dashboard.stock_value")} subtitle={products ? money(value) : ""} />
+      <CardWithIcon to="/products" icon={Coins} title={translate("pos.dashboard.stock_value")} subtitle={products ? formatMoney(value, 0) : ""} />
       <CardWithIcon
         to={{ pathname: "/products", search: `filter=${encodeURIComponent(JSON.stringify({ low_stock: true }))}` }}
         icon={AlertTriangle}
@@ -41,7 +41,7 @@ export const LowStock = () => {
   const { data: products, total } = useGetList<Product>("products", {
     filter: { low_stock: true },
     sort: { field: "stock", order: "ASC" },
-    pagination: { page: 1, perPage: 8 },
+    pagination: { page: 1, perPage: DASHBOARD.lowStockCount },
   });
   return (
     <Card className="flex-1">
@@ -52,12 +52,12 @@ export const LowStock = () => {
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        {products?.length === 0 && <p className="text-sm text-muted-foreground">Everything is above its reorder level.</p>}
+        {products?.length === 0 && <p className="text-sm text-muted-foreground">{translate("pos.dashboard.no_low_stock")}</p>}
         {products?.map((product) => (
           <Link key={product.id} to={`/products/${product.id}`} className="flex items-center gap-3 hover:bg-muted rounded-sm p-1">
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">{product.reference}</div>
-              <div className="text-xs text-muted-foreground">{product.sku} · reorder level {product.reorder_level ?? 0}</div>
+              <div className="text-xs text-muted-foreground">{product.sku} · {translate("pos.dashboard.reorder_level_short", { level: product.reorder_level ?? 0 })}</div>
             </div>
             <span className="text-sm font-semibold text-destructive">{product.stock}</span>
           </Link>
@@ -78,11 +78,11 @@ export const RecentMovements = () => {
   const translate = useTranslate();
   const { data: movements } = useGetList<StockMovement>("stock_movements", {
     sort: { field: "date", order: "DESC" },
-    pagination: { page: 1, perPage: 6 },
+    pagination: { page: 1, perPage: DASHBOARD.recentMovementsCount },
   });
   const { data: products } = useGetList<Product>("products", {
     filter: { id: (movements || []).map((m) => m.product_id) },
-    pagination: { page: 1, perPage: 6 },
+    pagination: { page: 1, perPage: DASHBOARD.recentMovementsCount },
     sort: { field: "id", order: "ASC" },
   }, { enabled: !!movements?.length });
   const name = (id: unknown) => products?.find((p) => p.id === id)?.reference ?? "…";
@@ -93,7 +93,7 @@ export const RecentMovements = () => {
         <CardTitle>{translate("pos.dashboard.recent_movements")}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        {movements?.length === 0 && <p className="text-sm text-muted-foreground">No stock movements yet.</p>}
+        {movements?.length === 0 && <p className="text-sm text-muted-foreground">{translate("pos.dashboard.no_movements")}</p>}
         {movements?.map((movement) => (
           <div key={movement.id} className="flex items-center justify-between gap-2 text-sm">
             <div className="min-w-0">

@@ -7,8 +7,12 @@ import {
   ReferenceManyCount,
   TextInput,
 } from "prompify-admin-kit/admin";
+import { useTranslate } from "ra-core";
 
-const filters = [<TextInput key="q" source="q" placeholder="Search suppliers" label={false} alwaysOn />];
+const useFilters = () => {
+  const translate = useTranslate();
+  return [<TextInput key="q" source="q" placeholder={translate("pos.suppliers.search")} label={false} alwaysOn />];
+};
 
 const ListActions = () => (
   <div className="flex items-center gap-2">
@@ -18,7 +22,7 @@ const ListActions = () => (
 );
 
 export const SupplierList = () => (
-  <List sort={{ field: "name", order: "ASC" }} filters={filters} actions={<ListActions />}>
+  <List sort={{ field: "name", order: "ASC" }} filters={useFilters()} actions={<ListActions />}>
     <DataTable rowClick="edit">
       <DataTable.Col source="name" className="font-medium" />
       <DataTable.Col source="contact_name" />

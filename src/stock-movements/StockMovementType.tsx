@@ -17,7 +17,7 @@ export const StockMovementTypeBadge = ({ type }: { type: StockMovement["type"] }
 
 /** "+20" in green, "-3" in red. */
 export const QuantityChange = ({ quantity }: { quantity: number }) => (
-  <span className={quantity > 0 ? "text-green-700 dark:text-green-400 font-medium" : "text-red-600 dark:text-red-400 font-medium"}>
+  <span className={quantity > 0 ? "text-success font-medium" : "text-destructive font-medium"}>
     {quantity > 0 ? `+${quantity}` : quantity}
   </span>
 );

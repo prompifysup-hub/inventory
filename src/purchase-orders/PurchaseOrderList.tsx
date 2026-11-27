@@ -12,14 +12,19 @@ import {
 } from "prompify-admin-kit/admin";
 import type { PurchaseOrder } from "@/types";
 import { PURCHASE_ORDER_STATUSES, PurchaseOrderStatusBadge } from "./PurchaseOrderStatusBadge";
+import { useTranslate } from "ra-core";
+import { APP } from "@/config/app";
 
-const filters = [
-  <TextInput key="q" source="q" placeholder="Search" label={false} alwaysOn />,
+const useFilters = () => {
+  const translate = useTranslate();
+  return [
+  <TextInput key="q" source="q" placeholder={translate("pos.search")} label={false} alwaysOn />,
   <ReferenceInput key="supplier" source="supplier_id" reference="suppliers" sort={{ field: "name", order: "ASC" }} alwaysOn>
-    <AutocompleteInput placeholder="Filter by supplier" label={false} />
+    <AutocompleteInput placeholder={translate("pos.purchase_orders.filter_supplier")} label={false} />
   </ReferenceInput>,
-  <SelectInput key="status" source="status" choices={PURCHASE_ORDER_STATUSES} emptyText="All statuses" label={false} alwaysOn />,
+  <SelectInput key="status" source="status" choices={PURCHASE_ORDER_STATUSES} emptyText={translate("pos.purchase_orders.all_statuses")} label={false} alwaysOn />,
 ];
+};
 
 const ListActions = () => (
   <div className="flex items-center gap-2">
@@ -29,7 +34,7 @@ const ListActions = () => (
 );
 
 export const PurchaseOrderList = () => (
-  <List sort={{ field: "date", order: "DESC" }} filters={filters} actions={<ListActions />}>
+  <List sort={{ field: "date", order: "DESC" }} filters={useFilters()} actions={<ListActions />}>
     <DataTable<PurchaseOrder> rowClick="edit">
       <DataTable.Col source="reference" className="font-medium" />
       <DataTable.Col source="date">
@@ -48,7 +53,7 @@ export const PurchaseOrderList = () => (
         disableSort
         render={(record) => (record.items || []).reduce((n: number, i: { quantity: number }) => n + Number(i.quantity || 0), 0)}
       />
-      <DataTable.NumberCol source="total" options={{ style: "currency", currency: "USD" }} />
+      <DataTable.NumberCol source="total" options={{ style: "currency", currency: APP.currency }} />
     </DataTable>
   </List>
 );

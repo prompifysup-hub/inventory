@@ -1,7 +1,8 @@
 import { AutocompleteInput, NumberInput, ReferenceInput, SelectInput, TextInput } from "prompify-admin-kit/admin";
 import { required } from "ra-core";
+import { UNITS } from "@/config/app";
 
-export const UNITS = ["pcs", "box", "pallet", "kg", "g", "l", "m", "roll", "set"].map((u) => ({ id: u, name: u }));
+const UNIT_CHOICES = UNITS.map((u) => ({ id: u, name: u }));
 
 /** Item form fields, shared by create and edit. Stock changes through stock movements, not here. */
 export const ProductInputs = ({ isCreate = false }: { isCreate?: boolean }) => (
@@ -10,7 +11,7 @@ export const ProductInputs = ({ isCreate = false }: { isCreate?: boolean }) => (
       <TextInput source="sku" validate={required()} />
       <TextInput source="material_id" />
       <TextInput source="reference" validate={required()} />
-      <SelectInput source="unit" choices={UNITS} />
+      <SelectInput source="unit" choices={UNIT_CHOICES} />
       <ReferenceInput source="category_id" reference="categories">
         <AutocompleteInput />
       </ReferenceInput>
@@ -21,8 +22,8 @@ export const ProductInputs = ({ isCreate = false }: { isCreate?: boolean }) => (
         <AutocompleteInput />
       </ReferenceInput>
       <NumberInput source="cost" />
-      <NumberInput source="reorder_level" helperText="Flagged as low stock at or below this number" />
-      {isCreate && <NumberInput source="stock" helperText="Opening stock" />}
+      <NumberInput source="reorder_level" helperText="pos.products.reorder_level_help" />
+      {isCreate && <NumberInput source="stock" helperText="pos.products.opening_stock_help" />}
     </div>
     <TextInput source="description" multiline />
   </div>

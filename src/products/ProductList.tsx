@@ -10,20 +10,28 @@ import {
   ToggleFilterButton,
 } from "prompify-admin-kit/admin";
 import type { Product } from "@/types";
+import { useTranslate } from "ra-core";
 
-const filters = [
-  <TextInput key="q" source="q" placeholder="Search item, SKU or material ID" label={false} alwaysOn />,
+const useFilters = () => {
+  const translate = useTranslate();
+  return [
+  <TextInput key="q" source="q" placeholder={translate("pos.products.search")} label={false} alwaysOn />,
   <ReferenceInput key="cat" source="category_id" reference="categories" alwaysOn>
-    <AutocompleteInput placeholder="Category" label={false} />
+    <AutocompleteInput placeholder={translate("pos.products.filter_category")} label={false} />
   </ReferenceInput>,
   <ReferenceInput key="loc" source="location_id" reference="locations" alwaysOn>
-    <AutocompleteInput placeholder="Location" label={false} />
+    <AutocompleteInput placeholder={translate("pos.products.filter_location")} label={false} />
   </ReferenceInput>,
 ];
+};
 
 const ListActions = () => (
-  <div className="flex items-center gap-2">
-    <ToggleFilterButton label="resources.products.filters.below_reorder" value={{ low_stock: true }} />
+  <div className="flex flex-wrap items-center justify-end gap-2">
+    <ToggleFilterButton
+      label="resources.products.filters.below_reorder"
+      value={{ low_stock: true }}
+      className="w-auto border border-input"
+    />
     <CreateButton />
     <ExportButton />
   </div>
@@ -31,7 +39,7 @@ const ListActions = () => (
 
 /** Items in stock: one row per item with codes, location and stock level. */
 export const ProductList = () => (
-  <List sort={{ field: "sku", order: "ASC" }} filters={filters} actions={<ListActions />} perPage={25}>
+  <List sort={{ field: "sku", order: "ASC" }} filters={useFilters()} actions={<ListActions />} perPage={25}>
     <DataTable<Product> rowClick="edit">
       <DataTable.Col source="sku" className="font-medium" />
       <DataTable.Col source="material_id" className="hidden md:table-cell" />

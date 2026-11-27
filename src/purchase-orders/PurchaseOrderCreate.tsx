@@ -2,6 +2,7 @@ import { Create, SimpleForm } from "prompify-admin-kit/admin";
 import { useSearchParams } from "react-router";
 import { PurchaseOrderInputs } from "./PurchaseOrderForm";
 import { idFromParam } from "@/types";
+import { PURCHASE_ORDERS } from "@/config/app";
 
 /** Opened from a product page with ?product_id=…&supplier_id=… to pre-fill a reorder. */
 export const PurchaseOrderCreate = () => {
@@ -16,7 +17,7 @@ export const PurchaseOrderCreate = () => {
           status: "draft",
           date: new Date().toISOString().slice(0, 10),
           supplier_id: supplierId,
-          items: productId !== undefined ? [{ product_id: productId, quantity: 10, unit_cost: Number(params.get("unit_cost") || 0) }] : [{}],
+          items: productId !== undefined ? [{ product_id: productId, quantity: PURCHASE_ORDERS.reorderQuantity, unit_cost: Number(params.get("unit_cost") || 0) }] : [{}],
         }}
       >
         <PurchaseOrderInputs isCreate />

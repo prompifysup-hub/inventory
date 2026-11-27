@@ -33,7 +33,7 @@ const SupplierAside = () => {
             <h3 className="font-semibold text-sm mb-2">
               <Translate i18nKey="resources.products.name" options={{ smart_count: 2 }} />
             </h3>
-            {!data?.length && <p className="text-sm text-muted-foreground">No products from this supplier yet.</p>}
+            {!data?.length && <p className="text-sm text-muted-foreground"><Translate i18nKey="pos.suppliers.no_items" /></p>}
             <div className="flex flex-col gap-1">
               {data?.map((product) => (
                 <Link
@@ -59,7 +59,7 @@ const SupplierAside = () => {
             <h3 className="font-semibold text-sm mb-2">
               <Translate i18nKey="resources.purchase_orders.name" options={{ smart_count: 2 }} />
             </h3>
-            {!data?.length && <p className="text-sm text-muted-foreground">No purchase orders yet.</p>}
+            {!data?.length && <p className="text-sm text-muted-foreground"><Translate i18nKey="pos.suppliers.no_orders" /></p>}
             <div className="flex flex-col gap-1">
               {data?.map((po) => (
                 <Link

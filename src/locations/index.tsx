@@ -11,13 +11,14 @@ import {
   SimpleForm,
   TextInput,
 } from "prompify-admin-kit/admin";
-import { required } from "ra-core";
+import { required, useTranslate } from "ra-core";
+import { DEFAULT_LOCATION_TYPE, LOCATION_TYPES } from "@/config/app";
 
-const TYPES = ["storage", "receiving", "shipping", "quarantine"].map((t) => ({ id: t, name: t }));
+const TYPES = LOCATION_TYPES.map((t) => ({ id: t, name: `resources.locations.types.${t}` }));
 
 const Inputs = () => (
   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
-    <TextInput source="code" validate={required()} helperText="e.g. A-01-03 (aisle-rack-shelf)" />
+    <TextInput source="code" validate={required()} helperText="pos.locations.code_help" />
     <TextInput source="warehouse" validate={required()} />
     <TextInput source="zone" />
     <SelectInput source="location_type" choices={TYPES} />
@@ -30,10 +31,12 @@ export const locations: ResourceProps = {
   name: "locations",
   recordRepresentation: "code",
   icon: MapPin,
-  list: () => (
+  list: function LocationList() {
+    const translate = useTranslate();
+    return (
     <List
       sort={{ field: "code", order: "ASC" }}
-      filters={[<TextInput key="q" source="q" placeholder="Search" label={false} alwaysOn />]}
+      filters={[<TextInput key="q" source="q" placeholder={translate("pos.search")} label={false} alwaysOn />]}
       actions={<CreateButton />}
     >
       <DataTable rowClick="edit">
@@ -46,10 +49,11 @@ export const locations: ResourceProps = {
         </DataTable.Col>
       </DataTable>
     </List>
-  ),
+    );
+  },
   create: () => (
     <Create redirect="list">
-      <SimpleForm defaultValues={{ location_type: "storage" }}>
+      <SimpleForm defaultValues={{ location_type: DEFAULT_LOCATION_TYPE }}>
         <Inputs />
       </SimpleForm>
     </Create>

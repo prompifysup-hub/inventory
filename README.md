@@ -13,7 +13,11 @@ booking stock out. Removed: product reviews.
 - **Locally**: `npm install && npm run dev` runs it with the demo's generated poster-shop data.
 
 The component library (shadcn-admin-kit `components/admin` and `components/ui`) lives in the
-`prompify-admin-kit` package (folder `../admin-kit`). In that package the sidebar shows the app's
-`title`, and edit / delete write to the database immediately (no 5-second undo window, which a
-preview reload would lose). `package.json` currently points at a local tarball; it must point at a
-public URL before the template is used in Prompify.
+`prompify-admin-kit` package (repo prompifysup-hub/admin-kit, folder `../admin-kit`), installed from
+jsDelivr (`package.json`). In that package the sidebar shows the app's `title`, and edit / delete write
+to the database immediately (no 5-second undo window, which a preview reload would lose).
+
+2026-11-27 (deep dive step 1): categories as a table with item counts (the poster images are gone),
+the item list's buttons fit, purchase orders change status only through their buttons and are
+read-only once received or cancelled (new "Cancel order"), stock out below zero and deleting items
+with history are refused, shop-demo leftovers removed.

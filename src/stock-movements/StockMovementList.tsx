@@ -11,23 +11,27 @@ import {
 } from "prompify-admin-kit/admin";
 import type { StockMovement } from "@/types";
 import { MOVEMENT_TYPES, QuantityChange, StockMovementTypeBadge } from "./StockMovementType";
+import { useTranslate } from "ra-core";
 
-const filters = [
+const useFilters = () => {
+  const translate = useTranslate();
+  return [
   <ReferenceInput key="product" source="product_id" reference="products" sort={{ field: "reference", order: "ASC" }} alwaysOn>
-    <AutocompleteInput placeholder="Filter by product" label={false} />
+    <AutocompleteInput placeholder={translate("pos.stock_movements.filter_product")} label={false} />
   </ReferenceInput>,
-  <SelectInput key="type" source="type" choices={MOVEMENT_TYPES} emptyText="All types" label={false} alwaysOn />,
+  <SelectInput key="type" source="type" choices={MOVEMENT_TYPES} emptyText={translate("pos.stock_movements.all_types")} label={false} alwaysOn />,
 ];
+};
 
 const ListActions = () => (
   <div className="flex items-center gap-2">
-    <CreateButton label="Adjust stock" />
+    <CreateButton label="pos.stock_movements.create_title" />
     <ExportButton />
   </div>
 );
 
 export const StockMovementList = () => (
-  <List sort={{ field: "date", order: "DESC" }} filters={filters} actions={<ListActions />} perPage={25}>
+  <List sort={{ field: "date", order: "DESC" }} filters={useFilters()} actions={<ListActions />} perPage={25}>
     <DataTable<StockMovement> rowClick={false} bulkActionButtons={false}>
       <DataTable.Col source="date">
         <DateField source="date" showTime />
@@ -37,7 +41,7 @@ export const StockMovementList = () => (
       </DataTable.Col>
       <DataTable.Col source="type" render={(record) => <StockMovementTypeBadge type={record.type} />} />
       <DataTable.Col source="quantity" className="text-right" render={(record) => <QuantityChange quantity={record.quantity} />} />
-      <DataTable.Col source="to_location_id" label="To" className="hidden md:table-cell">
+      <DataTable.Col source="to_location_id" label="pos.stock_movements.to" className="hidden md:table-cell">
         <ReferenceField source="to_location_id" reference="locations" link={false} />
       </DataTable.Col>
       <DataTable.Col source="reason" className="hidden md:table-cell" />

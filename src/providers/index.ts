@@ -15,6 +15,8 @@
 import { withLifecycleCallbacks, type DataProvider, type Identifier } from "ra-core";
 import fakeRestDataProvider from "ra-data-fakerest";
 import { isConnected, prompifyTable } from "./api";
+import { i18nProvider } from "../i18nProvider";
+import { PURCHASE_ORDERS } from "../config/app";
 
 /** Tables stored in Prompify. Add a table here when you add a resource. */
 export const TABLES = [
@@ -29,10 +31,7 @@ export const TABLES = [
 /** Field names that differ from their column name ({ table: { field: column } }). */
 const RENAMED: Record<string, Record<string, string>> = {};
 
-const NUMBER_FIELDS = [
-  "price", "cost", "width", "height", "stock", "sales", "reorder_level", "quantity",
-  "total", "total_ex_taxes", "delivery_fees", "tax_rate", "taxes", "unit_cost",
-];
+const NUMBER_FIELDS = ["cost", "stock", "reorder_level", "quantity", "total", "unit_cost"];
 
 const toNumber = (value: unknown) => (value === null || value === undefined || value === "" ? value : Number(value));
 const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
@@ -77,7 +76,6 @@ async function prepare(db: Record<string, any[]>) {
   db.products = db.products.map((p) => ({
     ...p,
     stock: p.stock ?? 0,
-    sales: p.sales ?? 0,
     reorder_level: p.reorder_level ?? 0,
     low_stock: Number(p.stock ?? 0) <= Number(p.reorder_level ?? 0),
   }));
@@ -137,15 +135,78 @@ const numbers = (data: Record<string, any>) => {
   return out;
 };
 
+/** Messages shown when a rule refuses a change (wording in src/i18n/en.ts, pos.rules). */
+const t = (key: string, options?: Record<string, unknown>) => i18nProvider.translate(`pos.rules.${key}`, options);
+export const RULE_ERRORS = {
+  notEnoughStock: (name: string, stock: number, unit: string) => t("not_enough_stock", { name, stock, unit }),
+  productInUse: (name: string) => t("product_in_use", { name }),
+  poLocked: (status: string) =>
+    t("po_locked", { status: i18nProvider.translate(`resources.purchase_orders.statuses.${status}`).toLowerCase() }),
+  poReceivedDelete: () => t("po_received_delete"),
+  inUse: (name: string, uses: [string, number][]) =>
+    t("in_use", { name, uses: uses.map(([table, n]) => t(`uses.${table}`, { smart_count: n })).join(t("and")) }),
+  openingStock: () => t("opening_stock"),
+  receivedReason: (reference: string) => i18nProvider.translate("pos.purchase_orders.received_reason", { reference }),
+};
+
 function build(db: Record<string, any[]>): DataProvider {
   const base = withPrompifySync(fakeRestDataProvider(db, false, 0));
   let previousStatus: Record<string, string | undefined> = {};
+
+  /** Suppliers, locations and categories still referenced by other records cannot be deleted. */
+  const REFERENCES: Record<string, { label: (r: any) => string; refs: [string, string][] }> = {
+    suppliers: { label: (r) => r.name, refs: [["products", "supplier_id"], ["purchase_orders", "supplier_id"]] },
+    locations: { label: (r) => r.code, refs: [["products", "location_id"], ["stock_movements", "to_location_id"]] },
+    categories: { label: (r) => r.name, refs: [["products", "category_id"]] },
+  };
+  const assertNotReferenced = async (resource: string, id: Identifier) => {
+    const config = REFERENCES[resource];
+    const { data: record } = await base.getOne(resource, { id });
+    const uses: [string, number][] = [];
+    for (const [table, field] of config.refs) {
+      const { total } = await base.getList(table, { filter: { [field]: id }, pagination: { page: 1, perPage: 1 }, sort: { field: "id", order: "ASC" } });
+      if (total) uses.push([table, total]);
+    }
+    if (uses.length) throw new Error(RULE_ERRORS.inUse(config.label(record), uses));
+  };
+  const referenceGuards = Object.keys(REFERENCES).map((resource) => ({
+    resource,
+    beforeDelete: async (params: any) => {
+      await assertNotReferenced(resource, params.id);
+      return params;
+    },
+    beforeDeleteMany: async (params: any) => {
+      for (const id of params.ids) await assertNotReferenced(resource, id);
+      return params;
+    },
+  }));
+
+  // Opening stock on a new item is booked as a "Stock in" movement, so it appears in the history.
+  let openingStock = 0;
+
+  /** Items with movements or purchase-order lines keep their history: refuse to delete them. */
+  const assertProductUnused = async (id: Identifier) => {
+    const { data: product } = await base.getOne("products", { id });
+    const { total } = await base.getList("stock_movements", {
+      filter: { product_id: id },
+      pagination: { page: 1, perPage: 1 },
+      sort: { field: "id", order: "ASC" },
+    });
+    const { data: orders } = await base.getList("purchase_orders", {
+      filter: {},
+      pagination: { page: 1, perPage: 10000 },
+      sort: { field: "id", order: "ASC" },
+    });
+    const onOrder = orders.some((po) => list(po.items).some((i) => i.product_id === id));
+    if ((total ?? 0) > 0 || onOrder) throw new Error(RULE_ERRORS.productInUse(product.reference));
+  };
 
   // Callbacks receive the plain provider; writes made by the inventory rules use `provider`
   // (declared below, with the rules) so that they trigger the rules too.
   // eslint-disable-next-line prefer-const
   let provider: DataProvider;
   provider = withLifecycleCallbacks(base, [
+    ...referenceGuards,
     {
       resource: "products",
       beforeSave: async (data: any, dp: DataProvider) => {
@@ -158,6 +219,30 @@ function build(db: Record<string, any[]>): DataProvider {
         const reorder = Number(values.reorder_level ?? previous.reorder_level ?? 0);
         return { ...values, low_stock: stock <= reorder };
       },
+      beforeCreate: async (params: any) => {
+        openingStock = Number(params.data.stock || 0);
+        return { ...params, data: { ...params.data, stock: 0 } };
+      },
+      afterCreate: async (result: any) => {
+        const quantity = openingStock;
+        openingStock = 0;
+        if (quantity > 0) {
+          await provider.create("stock_movements", {
+            data: { product_id: result.data.id, type: "in", quantity, reason: RULE_ERRORS.openingStock() },
+          });
+          const { data } = await provider.getOne("products", { id: result.data.id });
+          return { ...result, data };
+        }
+        return result;
+      },
+      beforeDelete: async (params: any) => {
+        await assertProductUnused(params.id);
+        return params;
+      },
+      beforeDeleteMany: async (params: any) => {
+        for (const id of params.ids) await assertProductUnused(id);
+        return params;
+      },
     },
     {
       resource: "stock_movements",
@@ -166,6 +251,11 @@ function build(db: Record<string, any[]>): DataProvider {
         const amount = Math.abs(Number(data.quantity) || 0);
         const quantity =
           data.type === "out" ? -amount : data.type === "in" ? amount : data.type === "transfer" ? 0 : Number(data.quantity) || 0;
+        if (quantity < 0) {
+          const { data: product } = await base.getOne("products", { id: data.product_id });
+          const stock = Number(product.stock || 0);
+          if (stock + quantity < 0) throw new Error(RULE_ERRORS.notEnoughStock(product.reference, stock, product.unit ?? ""));
+        }
         return { ...params, data: { ...data, quantity, date: data.date || new Date().toISOString() } };
       },
       afterCreate: async (result: any) => {
@@ -189,13 +279,21 @@ function build(db: Record<string, any[]>): DataProvider {
         ...params,
         data: {
           ...params.data,
-          reference: params.data.reference || `PO-${Date.now().toString().slice(-6)}`,
+          reference: params.data.reference || `${PURCHASE_ORDERS.referencePrefix}${Date.now().toString().slice(-6)}`,
           status: params.data.status || "draft",
           date: params.data.date || new Date().toISOString(),
         },
       }),
+      // Received and cancelled orders are final: their items are booked (or never will be).
       beforeUpdate: async (params: any) => {
-        previousStatus = { ...previousStatus, [`po-${params.id}`]: params.previousData?.status };
+        const { data: current } = await base.getOne("purchase_orders", { id: params.id });
+        if (current.status === "received" || current.status === "cancelled") throw new Error(RULE_ERRORS.poLocked(current.status));
+        previousStatus = { ...previousStatus, [`po-${params.id}`]: current.status };
+        return params;
+      },
+      beforeDelete: async (params: any) => {
+        const { data: current } = await base.getOne("purchase_orders", { id: params.id });
+        if (current.status === "received") throw new Error(RULE_ERRORS.poReceivedDelete());
         return params;
       },
       afterUpdate: async (result: any) => {
@@ -204,7 +302,7 @@ function build(db: Record<string, any[]>): DataProvider {
           for (const item of list(result.data.items)) {
             if (item.product_id === undefined || item.product_id === null) continue;
             await provider.create("stock_movements", {
-              data: { product_id: item.product_id, type: "in", quantity: item.quantity, reason: `Received ${result.data.reference}`, reference: result.data.reference },
+              data: { product_id: item.product_id, type: "in", quantity: item.quantity, reason: RULE_ERRORS.receivedReason(result.data.reference), reference: result.data.reference },
             });
           }
         }
