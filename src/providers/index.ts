@@ -85,7 +85,7 @@ async function prepare(db: Record<string, any[]>) {
   db.purchase_orders = db.purchase_orders.map((po) => {
     const items = resolveItems(po.items).map((i) => ({ ...i, unit_cost: Number(i.unit_cost ?? productById.get(i.product_id)?.cost ?? 0) }));
     const changed = JSON.stringify(items) !== JSON.stringify(list(po.items));
-    if (changed && isConnected()) saves.push(prompifyTable.update("purchase_orders", po.id, { items }).catch(() => null));
+    if (changed && live()) saves.push(prompifyTable.update("purchase_orders", po.id, { items }).catch(() => null));
     return { ...po, items, status: po.status || "draft", total: po.total ?? round(items.reduce((t, i) => t + i.quantity * i.unit_cost, 0)) };
   });
 
@@ -100,9 +100,17 @@ async function loadFromPrompify() {
   return prepare(Object.fromEntries(tables) as Record<string, any[]>);
 }
 
+/*
+ * The app must always open. If Prompify's tables cannot be loaded (not set up yet, network,
+ * expired token), it uses the demo data for this visit and keeps changes in the browser only,
+ * instead of every screen showing an error.
+ */
+let offline = false;
+const live = () => isConnected() && !offline;
+
 /** Mirror every write of the in-browser database to Prompify. */
 function withPrompifySync(base: DataProvider): DataProvider {
-  const synced = (resource: string) => isConnected() && (TABLES as readonly string[]).includes(resource);
+  const synced = (resource: string) => live() && (TABLES as readonly string[]).includes(resource);
   return {
     ...base,
     async create(resource, params) {
@@ -321,8 +329,15 @@ async function changeStock(dp: DataProvider, productId: Identifier, delta: numbe
 
 /** The provider must exist synchronously; every call waits for the initial load. */
 // The demo data (and its generator) is only downloaded when the app runs outside Prompify.
+const loadDemo = () => import("./demoData").then(({ createDemoData }) => prepare(createDemoData()));
 const ready: Promise<DataProvider> = (
-  isConnected() ? loadFromPrompify() : import("./demoData").then(({ createDemoData }) => prepare(createDemoData()))
+  isConnected()
+    ? loadFromPrompify().catch((error) => {
+        console.warn("[warehouse] Prompify data could not be loaded, showing demo data instead:", error);
+        offline = true;
+        return loadDemo();
+      })
+    : loadDemo()
 ).then(build);
 
 export const dataProvider = new Proxy({} as DataProvider, {
